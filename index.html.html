@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GCON 2026 – 3D Venue Walkthrough</title>
+<!-- Needs internet on first load: Three.js r128 + OrbitControls r128 (same version) from jsDelivr. No backend, no build step. -->
+<style>
+:root{--n:#0a1f5c;--b:#1d4fd0;--r:#c8102e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe0ee;font:13px/1.35 "Segoe UI",Roboto,Arial,sans-serif;color:#0b1740}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:linear-gradient(90deg,#0a1f5c,#1d4fd0);color:#fff}
+header h1{margin:0;font-size:18px;letter-spacing:.5px;font-weight:800}
+.pill{background:var(--r);padding:2px 9px;border-radius:999px;font-weight:700;font-size:11px;white-space:nowrap}
+.sub{font-size:12px;opacity:.92;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{border:1px solid #fff9;border-radius:6px;padding:2px 7px;font-size:10px;white-space:nowrap}
+#cur{position:fixed;left:10px;top:calc(60px + env(safe-area-inset-top,0px));z-index:4;background:#fffe;border-left:4px solid var(--r);border-radius:8px;padding:5px 10px;font-weight:700;color:var(--n)}
+#panel{position:fixed;right:10px;top:calc(60px + env(safe-area-inset-top,0px));width:236px;max-height:calc(100% - 170px);overflow:auto;z-index:4;background:rgba(255,255,255,.93);border-radius:14px;padding:8px;box-shadow:0 4px 18px #0a1f5c44}
+#pt{width:100%;text-align:left;background:var(--n);color:#fff}
+#panel.closed #pb{display:none}
+.kg{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:8px 0 4px}
+.k{background:#eaf0fc;border-radius:8px;padding:5px 2px;text-align:center;font-size:10px;line-height:1.15}
+.k b{display:block;font-size:17px;color:var(--b)}
+#ok{font-size:10px;color:#17703a;margin:2px 0 6px}
+#tools{display:flex;flex-wrap:wrap;gap:5px}
+.btn{border:0;border-radius:999px;padding:8px 13px;background:#fff;color:var(--n);font:700 12px "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer;white-space:nowrap;box-shadow:0 1px 4px #0a1f5c33}
+.btn.s{background:#eaf0fc;padding:6px 10px;font-size:11px}
+.btn[aria-pressed=true],.btn.on{background:var(--r);color:#fff}
+.btn[aria-current=true]{background:var(--r);color:#fff}
+.btn:focus-visible{outline:3px solid #ffbf47;outline-offset:1px}
+.btn:disabled{opacity:.45}
+#views{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,#0a1f5ccc 40%)}
+#views>:first-child{margin-left:auto}#views>:last-child{margin-right:auto}
+#disc{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(58px + env(safe-area-inset-bottom,0px));width:min(780px,calc(100% - 16px));z-index:4;text-align:center;font-size:10px;line-height:1.25;background:#ffffffc7;color:var(--n);padding:3px 8px;border-radius:8px}
+#info{position:fixed;left:10px;top:calc(100px + env(safe-area-inset-top,0px));width:min(290px,calc(100% - 20px));z-index:6;background:#fff;border-left:4px solid var(--r);border-radius:10px;padding:10px 12px;box-shadow:0 4px 18px #0a1f5c55}
+#info h3{margin:0 0 4px;font-size:14px;color:var(--n)}#info p{margin:0;font-size:12px}
+#info button{position:absolute;right:6px;top:4px;border:0;background:none;font-size:18px;cursor:pointer;color:var(--n)}
+#legend{position:fixed;left:10px;bottom:calc(104px + env(safe-area-inset-bottom,0px));z-index:4;background:#ffffffe6;border-radius:8px;padding:6px 9px;font-size:10px;line-height:1.5}
+#legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid #0003}
+#fb{position:fixed;inset:0;z-index:20;background:#0a1f5c;color:#fff;padding:16px;overflow:auto;text-align:center}
+#fb svg{width:min(960px,100%);height:auto;background:#cfd8e6;border-radius:10px}
+[hidden]{display:none!important}
+@media(max-width:700px){#panel{width:208px}#info{top:auto;bottom:calc(108px + env(safe-area-inset-bottom,0px))}#legend{left:auto;right:10px}.sub,.badge{display:none}header h1{font-size:16px}}
+</style></head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Interactive 3D venue model of GCON 2026"></canvas>
+<header><h1>GCON 2026</h1><span class="pill">14 DEC 2026</span><span class="sub">Revised Media Excellence Plan · Calicut Trade Centre, Kozhikode</span><span class="badge">Conceptual layout</span></header>
+<div id="cur" aria-live="polite"></div>
+<aside id="panel"><button id="pt" class="btn" aria-expanded="true">Plan summary ▾</button><div id="pb">
+<div class="kg" id="ct"></div><div id="ok"></div><div id="tools"></div></div></aside>
+<div id="info" hidden><button aria-label="Close">×</button><h3></h3><p></p></div>
+<div id="legend" hidden><i style="background:#1d4fd0"></i>Front chairs (blue)<br><i style="background:#e6e9ef"></i>Rear chairs (white)<br><i style="background:#c8102e"></i>Red carpet<br><i style="background:#7e4fb5"></i>Portraits P01–P08<br><i style="background:#0b8a78"></i>Galleries A / B<br><i style="background:#2a63c8"></i>Reels R1–R4<br><i style="background:#d0782a"></i>Interviews T1–T4<br><i style="background:#e2a53a"></i>Food court</div>
+<div id="disc">Conceptual media layout — 7,000 illustrative audience chairs; dimensions, occupancy, aisle widths, emergency access and stage structures require venue/event management verification. Not an approved CAD or safety plan.</div>
+<nav id="views" aria-label="Camera views"></nav>
+<div id="fb" hidden><h2 id="fbm">3D view unavailable</h2><p>WebGL or Three.js could not load (internet is needed on first load). Static 2D plan below — north at top, east at right.</p>
+<svg viewBox="-52 -39 104 94" font-family="Arial" font-size="2.6" text-anchor="middle"><rect x="-52" y="-39" width="104" height="94" fill="#8fb36a"/><rect x="-48" y="35" width="96" height="15" fill="#cfd3d6"/><rect x="-48" y="-35" width="96" height="70" fill="#5b606b" stroke="#fff" stroke-width=".5"/>
+<rect x="-32" y="-28.25" width="27.2" height="26" fill="#e6e9ef"/><rect x="-32" y="2.25" width="27.2" height="26" fill="#e6e9ef"/><rect x="0" y="-28.25" width="27.2" height="26" fill="#1d4fd0"/><rect x="0" y="2.25" width="27.2" height="26" fill="#1d4fd0"/>
+<rect x="-36" y="-2" width="71.6" height="4" fill="#c8102e"/><rect x="-3.9" y="2" width="3" height="48" fill="#c8102e"/>
+<rect x="35" y="-23" width="11" height="46" fill="#0c1f4d"/><text x="40.5" y="0" fill="#fff" transform="rotate(90 40.5 0)">MAIN STAGE</text>
+<rect x="-46" y="-26" width="10" height="22" fill="#0b8a78"/><text x="-41" y="-14" fill="#fff">GALLERY A</text><rect x="-46" y="4" width="10" height="22" fill="#0b8a78"/><text x="-41" y="16" fill="#fff">GALLERY B</text>
+<rect x="9" y="-34" width="24" height="4" fill="#7e4fb5"/><text x="21" y="-31" fill="#fff">P01–P08</text><rect x="-33" y="-34" width="38" height="4" fill="#e2a53a"/><text x="-14" y="-31">FOOD COURT</text>
+<rect x="-42" y="39.5" width="36" height="5" fill="#2a63c8"/><text x="-24" y="43" fill="#fff">R1–R4 REELS</text><rect x="5" y="39.5" width="36" height="5" fill="#d0782a"/><text x="23" y="43" fill="#fff">T1–T4 INTERVIEWS</text><text x="-2.4" y="37.5">ENTRANCE</text></svg></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $=s=>document.querySelector(s);
+try{
+if(!window.THREE||!THREE.OrbitControls)throw new Error('Three.js failed to load');
+const V3=THREE.Vector3,Y=new V3(0,1,0),cv=$('#c');
+const mob=matchMedia('(pointer:coarse)').matches||innerWidth<700,rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const S=new THREE.Scene();S.background=new THREE.Color(0xcfe0ee);
+const P=new THREE.PerspectiveCamera(50,1,.3,1500),O=new THREE.OrthographicCamera(-1,1,1,-1,1,600);
+O.up.set(0,0,-1);O.position.set(0,250,12);O.lookAt(0,0,12);P.position.set(45,72,112);
+const cP=new THREE.OrbitControls(P,cv),cO=new THREE.OrbitControls(O,cv);
+[cP,cO].forEach(c=>{c.enableDamping=true;c.dampingFactor=.08;c.screenSpacePanning=true;c.autoRotateSpeed=.8});
+cP.maxPolarAngle=Math.PI/2;cP.minDistance=2;cP.maxDistance=420;
+cO.enableRotate=false;cO.minZoom=.6;cO.maxZoom=8;cO.target.set(0,0,12);cO.enabled=false;
+let cam=P,ctl=cP,dirty=true,tw=null;
+/* ---------- helpers ---------- */
+const rnd=(s=>()=>(s=(s*1664525+1013904223)>>>0)/4294967296)(7);
+const mats={},M=c=>mats[c]||(mats[c]=new THREE.MeshLambertMaterial({color:c})),BM=c=>new THREE.MeshBasicMaterial({color:c});
+const BG=new THREE.BoxGeometry(1,1,1),PG=new THREE.PlaneGeometry(1,1),CG=new THREE.CylinderGeometry(1,1,1,14),TG=new THREE.ConeGeometry(.3,1.25,3);
+function B(p,c,x,y,z,w,h,d,ns){const m=new THREE.Mesh(BG,typeof c==='number'?M(c):c);m.scale.set(w,h,d);m.position.set(x,y+h/2,z);if(!ns)m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function C(p,c,x,y,z,r,h){const m=new THREE.Mesh(CG,typeof c==='number'?M(c):c);m.scale.set(r,h,r);m.position.set(x,y+h/2,z);m.castShadow=true;p.add(m);return m}
+function F(p,c,x,y,z,w,d){const m=new THREE.Mesh(PG,M(c));m.rotation.x=-Math.PI/2;m.scale.set(w,d,1);m.position.set(x,y,z);m.receiveShadow=true;p.add(m);return m}
+function T(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
+function Sc(p,t,x,y,z,w,h,ry){const m=new THREE.Mesh(PG,new THREE.MeshBasicMaterial({map:t}));m.scale.set(w,h,1);m.position.set(x,y,z);m.rotation.y=ry||0;p.add(m);return m}
+function fit(g,s,mw,px,wt){do{g.font=wt+' '+px+'px Arial,Helvetica,sans-serif';px-=2}while(g.measureText(s).width>mw&&px>8)}
+function bn(a,b,w,h,c1,c2,qr){return T(w||512,h||256,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,c1||'#0a2a7a');gr.addColorStop(1,c2||'#1d4fd0');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='#c8102e';g.fillRect(0,h*.93,w,h*.07);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';fit(g,a,w*.9,h*.34,'800');g.fillText(a,w/2,h*.36);if(b){fit(g,b,w*.92,h*.13,'700');g.fillText(b,w/2,h*.62)}
+if(qr){const s=h*.17,x=w/2-s/2,y=h*.7;g.fillRect(x,y,s,s);g.fillStyle='#0a1f5c';[[0,0],[1,1],[2,0],[0,2],[2,2]].forEach(q=>g.fillRect(x+s*.1+q[0]*s*.27,y+s*.1+q[1]*s*.27,s*.2,s*.2))}})}
+const CREAM=BM(0xfff1c9),CAN=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:.38});
+/* ---------- lights / ground ---------- */
+S.add(new THREE.HemisphereLight(0xffffff,0x7b8a68,.68));
+const L=new THREE.DirectionalLight(0xffffff,.8);L.position.set(50,110,70);L.castShadow=true;L.shadow.mapSize.set(2048,2048);
+Object.assign(L.shadow.camera,{left:-78,right:78,top:78,bottom:-78,near:10,far:300});L.shadow.camera.updateProjectionMatrix();L.shadow.bias=-.0005;S.add(L);
+F(S,0x6f9a4b,0,-.02,40,700,700);F(S,0x4b4f58,0,.02,0,96,70);F(S,0xb7babd,0,.015,42.5,96,15);F(S,0x3a3e45,-2.4,.012,105,12,110);
+for(let z=58;z<155;z+=12)F(S,0xffffff,-2.4,.02,z,.3,5);
+/* trees */
+{const n=46,tm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.25,.35,2,6),M(0x6b4a2a),n),fo=new THREE.InstancedMesh(new THREE.ConeGeometry(2.2,6,8),M(0x3f7d3c),n),d=new THREE.Object3D();
+for(let i=0;i<n;i++){const x=(rnd()<.5?-1:1)*(54+rnd()*70),z=-75+rnd()*230;d.position.set(x,1,z);d.updateMatrix();tm.setMatrixAt(i,d.matrix);d.position.set(x,5,z);d.updateMatrix();fo.setMatrixAt(i,d.matrix)}
+tm.frustumCulled=fo.frustumCulled=false;S.add(tm,fo)}
+/* walls */
+const gWl=new THREE.Group(),WL=[];S.add(gWl);
+[[0,-35,96.5,.5],[-48,0,.5,70],[48,0,.5,70],[-26.7,35,42.6,.5],[24.3,35,47.4,.5]].forEach(a=>WL.push(B(gWl,0xe8ebef,a[0],0,a[1],a[2],1,a[3])));
+const setW=full=>{const h=full?5:.6;WL.forEach(m=>{m.scale.y=h;m.position.y=h/2});dirty=true};
+/* carpets, entrance arch */
+F(S,0xc8102e,-1.2,.04,0,69.6,4);F(S,0xc8102e,-2.4,.045,26,3,48);
+B(S,0x1a3a8f,-5.8,0,35,.8,6,.8);B(S,0x1a3a8f,1,0,35,.8,6,.8);B(S,0x0a2a7a,-2.4,5,35,7.6,1.5,.8);B(S,0xc8102e,-2.4,6.5,35,7.8,.15,.9);
+Sc(S,bn('GCON 2026','WELCOME · 14 DEC 2026',512,100),-2.4,5.75,35.42,7.3,1.4,0);Sc(S,bn('GCON 2026','CELEBRATING THE SUCCESS',512,100),-2.4,5.75,34.58,7.3,1.4,Math.PI);
+/* ---------- people (instanced) ---------- */
+const PPL=[],person=(x,y,z,col,o)=>PPL.push([x,y,z,col,o||{}]),SKIN=[0xc68a5e,0x8d5a3a,0xe0ac82,0x6e4228],NAVY=0x10285e;
+function buildPeople(){const n=PPL.length,cp=PPL.filter(p=>p[4].cap),W=new THREE.MeshLambertMaterial({color:0xffffff}),d=new THREE.Object3D();
+const bm=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.28,1.35,8),W,n),hm=new THREE.InstancedMesh(new THREE.SphereGeometry(.13,8,6),W,n),cm=new THREE.InstancedMesh(new THREE.BoxGeometry(.36,.03,.36),W,cp.length);
+const col=new THREE.Color(),put=(m,i,x,y,z,s,c)=>{d.position.set(x,y,z);d.scale.set(s,s,s);d.updateMatrix();m.setMatrixAt(i,d.matrix);m.setColorAt(i,col.set(c))};
+PPL.forEach((p,i)=>{const s=p[4].s||1;put(bm,i,p[0],p[1]+.68*s,p[2],s,p[3]);put(hm,i,p[0],p[1]+1.5*s,p[2],s,SKIN[i%4])});
+cp.forEach((p,i)=>put(cm,i,p[0],p[1]+1.67*(p[4].s||1),p[2],p[4].s||1,0x0b1330));
+[bm,hm,cm].forEach(m=>{m.castShadow=true;m.frustumCulled=false;S.add(m)})}
+/* ---------- chairs: exactly 7,000 ---------- */
+const gCh=new THREE.Group();S.add(gCh);
+function merge(gs){const pos=[],nor=[],idx=[];let o=0;gs.forEach(g=>{pos.push(...g.attributes.position.array);nor.push(...g.attributes.normal.array);g.index.array.forEach(i=>idx.push(i+o));o+=g.attributes.position.count});const r=new THREE.BufferGeometry();r.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));r.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));r.setIndex(idx);return r}
+const bx=(x,y,z,w,h,d)=>new THREE.BoxGeometry(w,h,d).translate(x,y+h/2,z);
+const chairGeo=merge([bx(0,.42,0,.45,.05,.45),bx(-.2,.47,0,.05,.38,.45),bx(-.17,0,-.17,.04,.42,.04),bx(-.17,0,.17,.04,.42,.04),bx(.17,0,-.17,.04,.42,.04),bx(.17,0,.17,.04,.42,.04)]);
+const CH={blue:[],white:[]};
+for(let f=0;f<2;f++)for(let sg=-1;sg<=1;sg+=2)for(let r=0;r<35;r++)for(let c=0;c<50;c++){const x=(f?0:-32)+.8*r,az=2.25+.5*c+(c>=25?1.5:0);CH[f?'blue':'white'].push([x,sg*az])}
+{const d=new THREE.Object3D();[['blue',0x1f4fb4,'chairs-front-blue'],['white',0xe3e7ee,'chairs-rear-white']].forEach(a=>{const l=CH[a[0]],m=new THREE.InstancedMesh(chairGeo,M(a[1]),l.length);m.name=a[2];l.forEach((q,i)=>{d.position.set(q[0],0,q[1]);d.updateMatrix();m.setMatrixAt(i,d.matrix)});m.frustumCulled=false;gCh.add(m)})}
+/* ---------- labels / registry ---------- */
+const ST={P:[],R:[],T:[],G:[]},gLb=new THREE.Group(),gFl=new THREE.Group();S.add(gLb,gFl);
+function lab(t,x,y,z,col,sc,info,grp){const tx=T(256,64,(g,w,h)=>{g.fillStyle=col;g.beginPath();g.roundRect?g.roundRect(2,2,w-4,h-4,14):g.rect(2,2,w-4,h-4);g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';fit(g,t,w-24,38,'800');g.fillText(t,w/2,h/2+2)});
+const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false,transparent:true}));s.scale.set(8*sc,2*sc,1);s.position.set(x,y,z);s.renderOrder=10;if(info)s.userData=info;(grp||gLb).add(s)}
+/* ---------- media equipment ---------- */
+function tri(p,x,z,dx,dz,tally){const t=new THREE.Mesh(TG,M(0x23272e));t.position.set(x,.62,z);t.castShadow=true;p.add(t);B(p,0x111318,x,1.25,z,.32,.22,.32);B(p,0x2b3340,x+dx*.26,1.28,z+dz*.26,dx?.24:.18,.16,dz?.24:.18);B(p,tally?0xff2a2a:0xffb020,x,1.5,z,.08,.08,.08,1)}
+function soft(p,x,z,ry){C(p,0x30343c,x,0,z,.03,1.7);const m=B(p,CREAM,x,1.4,z,.7,.7,.12,1);m.rotation.y=ry||0}
+function canopy(cx,cz,w,d){B(S,CAN,cx,3.3,cz,w,.08,d,1);[-1,1].forEach(s=>C(S,0xdfe3ea,cx+s*w*.47,0,cz+d*.42,.05,3.3))}
+function bay(cx,cz,w,d,pad,tx,bw,bh){F(S,pad,cx,.03,cz,w,d);const z=cz-d/2+.2;Sc(S,tx,cx,bh/2+.12,z+.06,bw,bh,0);B(S,0x0a1a45,cx,0,z-.04,bw+.2,bh+.25,.08)}
+/* ---------- main stage (east) ---------- */
+{const g=S;B(g,0x0c1f4d,40.5,0,0,11,1.1,46);B(g,0xc8102e,35.05,1,0,.1,.12,46);
+B(g,0xc8102e,34.65,0,0,.7,.55,4);B(g,0xc8102e,33.95,0,0,.7,.28,4);[-14,14].forEach(z=>{B(g,0x0c1f4d,34.3,0,z,1.4,.55,3);B(g,0x0c1f4d,33.2,0,z,.8,.28,3)});
+B(g,0x05102a,45.9,1.1,0,.3,7.4,23.6);Sc(g,bn('GCON 2026','CELEBRATING THE SUCCESS',800,260),45.7,4.8,0,22,6.4,-Math.PI/2);
+[-16.5,16.5].forEach(z=>{B(g,0x05102a,45.9,1.1,z,.3,3.6,6.4);Sc(g,bn('GCON','2026',300,160),45.7,2.9,z,6,3.4,-Math.PI/2)});
+B(g,0x222a3a,37,8.2,0,.35,.35,46);[-22.8,22.8].forEach(z=>B(g,0x222a3a,37,0,z,.35,8.5,.35));
+for(let z=-20,i=0;z<=20;z+=5,i++)B(g,BM(i%2?0xff4a5e:0x3b6cff),36.7,7.8,z,.3,.3,.3,1);
+[-21,21].forEach(z=>B(g,0x111418,36,1.1,z,1,2.2,1.2));
+B(g,0x6b4b2a,38,1.1,-7,.8,1.1,.6);B(g,0xf2f3f7,38,1.1,6,.8,.9,3);
+for(let z=-8;z<=8;z+=2){B(g,0xb08a3c,42,1.1,z,.5,.45,.5);B(g,0xb08a3c,42.3,1.55,z,.08,.5,.5)}
+[-6,-2,2,6].forEach(z=>person(42,1.45,z,0x6b1d2a,{s:.85}));person(36.8,1.1,6,NAVY,{cap:1});person(39.3,1.1,6,0x6b1d2a);person(38,1.1,-7.8,0x6b1d2a)}
+/* ---------- galleries A & B (west) ---------- */
+[['A',-15,1],['B',15,0]].forEach(a=>{const id=a[0],zc=a[1],g=S;ST.G.push(id);F(g,0x0b8a78,-41,.03,zc,10,22);
+for(let k=0;k<4;k++){B(g,0x13357f,-37.1-2.2*k,0,zc,2.2,.4*(k+1),19);B(g,0xc8102e,-36.05-2.2*k,.4*(k+1)-.1,zc,.1,.1,19)}
+[-10.2,10.2].forEach(o=>B(g,0x13357f,-36.8,0,zc+o,1.6,.3,1.2));
+B(g,0x0a1a45,-45.65,0,zc,.3,6.8,19.6);Sc(g,bn('GCON GROUP PHOTO','GALLERY '+id,900,300),-45.45,3.5,zc,19,6.3,Math.PI/2);
+const rows=a[2]?4:2;for(let k=0;k<rows;k++)for(let j=0;j<8;j++){if(!a[2]&&j%4==3)continue;person(-37.1-2.2*k,.4*(k+1),zc-8+j*16/7,NAVY,{cap:1})}
+if(!a[2])for(let j=0;j<4;j++)person(-34.6,0,zc-6+j*4,0xc8102e);
+for(let j=-2;j<=2;j+=1)C(g,0xc8102e,-34,.03,zc+j*4,.3,.02);
+tri(g,-33.8,zc,-1,0,a[2]);soft(g,-33.8,zc-6,Math.PI/2);soft(g,-33.8,zc+6,Math.PI/2);
+lab('GALLERY '+id,-41,9,zc,'#0b8a78',1,{t:'Group photo Gallery '+id,d:'Independent rear gallery stage '+id+': multi-tier risers, branded backdrop, camera and lights. '+(a[2]?'Shown capturing.':'Shown preparing.')+' Conceptual only; riser capacity not verified.',p:[-10,5,zc],g:[-41,2.2,zc]})});
+/* ---------- individual portrait stations ---------- */
+for(let i=0;i<8;i++){const id='P0'+(i+1),cx=10.5+3*i;ST.P.push(id);bay(cx,-32,2.9,4,0x7e4fb5,bn(id,'GCON 2026',256,288,'#0a2a7a','#1d4fd0',1),2.6,3);
+C(S,0xffffff,cx,.035,-31.6,.28,.02);person(cx,0,-32.5,NAVY,{cap:1});B(S,0xffffff,cx+.28,.85,-32.3,.28,.02,.2,1);tri(S,cx,-30.5,0,-1);soft(S,cx-1.15,-31.6);soft(S,cx+1.15,-31.6);
+lab(id,cx,4.5,-32,'#6a3fa0',.36,{t:id+' · Individual portrait station',d:'Professional full-length certificate portrait bay with camera, lights and floor mark. Photo ID/QR is illustrative only — no data is collected. Replaces the old collection point.',p:[cx,6,-14],g:[cx,1.5,-32]})}
+/* ---------- food court (retained) ---------- */
+F(S,0xe2a53a,-14,.03,-32,38,4);Sc(S,bn('FOOD COURT','EXISTING · RETAINED',700,180,'#7a4a10','#c78a1e'),-14,3.4,-33.9,10,2.6,0);
+[-29,-22,-15,-8].forEach(x=>{B(S,0x8a5a2b,x,0,-33.2,5,1.05,.9);B(S,0xf1e3c4,x,1.05,-33.2,5.1,.06,1)});
+for(let x=-31;x<=-1;x+=6){C(S,0xf2f3f7,x,0,-31.2,.6,.75);person(x+1.1,0,-31.2,0x555b66)}
+lab('FOOD COURT',-14,6,-32,'#b9770e',1,{t:'Food court (retained)',d:'Existing food court kept on the north wall nearest the galleries. Shown representatively; no new dining capacity is implied.',p:[-14,8,-10],g:[-14,1.5,-32]});
+/* ---------- outdoor reel (R) and interview (T) stations ---------- */
+const RN=['Graduation Walk','Celebration Reel','Achievement Reveal','Family Moments'],RD=['Red carpet, full-length gown and certificate walk, filmed with a gimbal.','Joyful short group celebration reel with friends.','Certificate-focused vertical-video backdrop with ring light.','Voluntary family celebration reel with graduate and family.'];
+[-39,-29,-19,-9].forEach((cx,i)=>{const id='R'+(i+1);ST.R.push(id);const tall=i==2;bay(cx,42,5.8,4.8,0x2a63c8,tall?bn(id,RN[i].toUpperCase(),256,360):bn(id,RN[i].toUpperCase(),400,300),tall?2.4:4,tall?3.4:3);
+if(i==0){F(S,0xc8102e,cx,.045,42.4,1.8,4);person(cx,0,41.6,NAVY,{cap:1})}
+if(i==1){[-.8,0,.8].forEach((o,j)=>person(cx+o,0,41.5+(j==1)*.5,j==1?0xe7e9ee:NAVY,{cap:j!=1}))}
+if(i==2){const t=new THREE.Mesh(new THREE.TorusGeometry(.32,.035,6,18),BM(0xffffff));t.position.set(cx,1.55,43.3);S.add(t);person(cx,0,41.6,NAVY,{cap:1});B(S,0xffffff,cx+.3,.9,41.4,.3,.02,.22,1)}
+if(i==3){person(cx-.6,0,41.5,NAVY,{cap:1});person(cx+.3,0,41.5,0x8a2a3a);person(cx+1,0,41.6,0x3f6e9e);person(cx-.1,0,42.1,0xd0a030,{s:.6})}
+tri(S,cx,44,0,-1,1);soft(S,cx-2.2,43.2);soft(S,cx+2.2,43.2);canopy(cx,42,5.8,4.8);
+lab(id,cx,5,42,'#2a63c8',.7,{t:id+' · '+RN[i],d:RD[i]+' Voluntary, consent-based; keeps the entry route clear.',p:[cx,6,62],g:[cx,1.5,42]})});
+const TN=['Placement Success Stories','Student Learning Experience','Career Transformation','Graduation Experience & Aspirations'];
+[8,18,28,38].forEach((cx,i)=>{const id='T'+(i+1);ST.T.push(id);bay(cx,42,5.8,4.8,0xd0782a,bn(id,TN[i].toUpperCase(),400,300,'#0a2a7a','#1d4fd0'),4,3);
+[-.8,.8].forEach(o=>C(S,0x20242c,cx+o,0,41.7,.22,.5));person(cx-.8,.3,41.7,0x2b3a52,{s:.8});person(cx+.8,.3,41.7,NAVY,{cap:1,s:.8});
+C(S,0x111318,cx,0,42.5,.02,1.2);B(S,0x111318,cx,1.2,42.5,.08,.08,.14,1);tri(S,cx,44,0,-1);soft(S,cx-2.2,43.2);soft(S,cx+2.2,43.2);
+[-2.75,2.75].forEach(o=>B(S,0x1f6f73,cx+o,0,41.6,.12,2.4,3.4));canopy(cx,42,5.8,4.8);
+lab(id,cx,5,42,'#c46a1c',.7,{t:id+' · '+TN[i],d:'Interview booth with seats, camera, microphone, light and acoustic panels. Voluntary; selected participants give consent.',p:[cx,6,62],g:[cx,1.5,42]})});
+B(S,0x1f6f73,-5.2,0,42,.15,2.6,4.6);B(S,0x1f6f73,4.2,0,42,.15,2.6,4.6);
+lab('ENTRANCE',-2.4,8.6,35,'#c8102e',1,{t:'Main entrance',d:'Existing entrance arch and red carpet joining the cross aisle and central carpet. Other doors/exits are not verified here.',p:[-2.4,3,62],g:[-2.4,3,35]});
+lab('MAIN STAGE',40.5,10.5,0,'#0c1f4d',1.1,{t:'Main certificate stage',d:'Single convocation stage at the east end: LED wall, side screens, truss, steps, podium and dignitary seating (not counted as audience chairs).',p:[8,6,0],g:[41,3,0]});
+/* visitors / volunteers (sparse) */
+[[-6,45],[-1,47],[3,44],[-9,48],[1,52],[-4,60],[-1,70],[-3,82],[5,38],[-7,38.5],[-14,46],[14,46],[24,47],[-30,47],[-44,38]].forEach((q,i)=>person(q[0],0,q[1],[0x444b57,0x8a2a3a,0xdfe3ea,0x2b3a52][i%4]));
+[[-5,36.5],[1.4,36.5]].forEach(q=>person(q[0],0,q[1],0xc8102e));[[-3,30],[-2,18],[30,-12],[-30,0],[5,-29]].forEach(q=>person(q[0],0,q[1],0xc8102e));
+/* ---------- student flow overlay (indicative) ---------- */
+function path(pts,col,arrow){const dm=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.1,1.1),BM(col),400),d=new THREE.Object3D();let n=0;
+for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),k=Math.floor(L/1.8);for(let j=0;j<k&&n<400;j++){const t=(j+.5)*1.8/L;d.position.set(a[0]+dx*t,1.25,a[1]+dz*t);d.rotation.y=Math.atan2(dx,dz);d.updateMatrix();dm.setMatrixAt(n++,d.matrix)}}
+dm.count=n;dm.frustumCulled=false;gFl.add(dm);if(arrow){const a=pts[pts.length-2],b=pts[pts.length-1],m=new THREE.Mesh(new THREE.ConeGeometry(.9,2,8).rotateX(Math.PI/2),BM(col));m.position.set(b[0],1.25,b[1]);m.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);gFl.add(m)}}
+path([[14,8],[14,1],[33,1]],0xe8203d,1);path([[36,0],[36,-14],[31,-14],[31,-29.3],[-2.4,-29.3],[-2.4,0],[-33.5,0],[-33.5,-13]],0xe8203d,1);path([[-33.5,0],[-33.5,13]],0xff9f1c,1);
+path([[-33.5,-17],[-33.5,-29.3],[-16,-29.3]],0xff9f1c,1);path([[-2.4,0],[-2.4,38],[-24,38]],0x00b8d9,1);path([[-2.4,38],[23,38]],0x00b8d9,1);
+[['1 SEAT',14,8],['2 MAIN STAGE',36,3],['3 PORTRAIT',20,-29.3],['4 GALLERY A or B',-33.5,0],['5 FOOD / PROGRAMME',-16,-29.3],['OPTIONAL REELS / INTERVIEWS',-2.4,38]].forEach(q=>lab(q[0],q[1],3,q[2],'#111c46',1,0,gFl));
+/* ---------- finalise ---------- */
+buildPeople();
+const CT={chairs:CH.blue.length+CH.white.length,blue:CH.blue.length,white:CH.white.length,P:ST.P.length,G:ST.G.length,R:ST.R.length,T:ST.T.length,stage:1};
+const ok=CT.chairs===7000&&CT.blue===3500&&CT.white===3500&&CT.P===8&&CT.G===2&&CT.R===4&&CT.T===4;console.assert(ok,'GCON inventory mismatch',CT);
+$('#ct').innerHTML=[[CT.chairs.toLocaleString('en-US'),'audience chairs'],[CT.P,'portrait stations'],[CT.G,'group galleries'],[CT.R,'reel stations'],[CT.T,'interview stations'],[CT.stage,'main stage']].map(k=>'<div class="k"><b>'+k[0]+'</b>'+k[1]+'</div>').join('');
+$('#ok').textContent=ok?'✓ '+CT.blue.toLocaleString('en-US')+' blue + '+CT.white.toLocaleString('en-US')+' white chairs · food court retained · no collection counter':'⚠ inventory mismatch — see console';
+if(!ok)$('#ok').style.color='#b00020';
+/* ---------- camera views ---------- */
+const V=[['Aerial','Aerial overview',[36,58,92],[0,0,8]],['Entrance','Entrance arch & plaza',[-2.4,1.7,68],[-2.4,1.7,30]],['Outdoor plaza','Outdoor media plaza · R1–R4, T1–T4',[0,16,100],[0,1,42]],['Hall','Seating hall toward main stage',[-44,6.5,0],[30,2,0]],['Main stage','Main certificate stage',[9,5.5,0],[41,3.5,0]],['Portraits','Individual portrait zone · P01–P08',[21,9,-5],[21,1.5,-32]],['Gallery A','Group photo Gallery A',[-9,5,-15],[-41,2.2,-15]],['Gallery B','Group photo Gallery B',[-9,5,15],[-41,2.2,15]],['Reels','Reel stations · R1–R4',[-24,7,76],[-24,1.5,42]],['Interviews','Interview stations · T1–T4',[23,7,76],[23,1.5,42]],['Food court','Food court (retained)',[-14,8,-10],[-14,1.5,-32]],['Top plan','Top plan · north up (orthographic)']];
+const TOUR=[1,3,4,5,6,7,8,9],vb=[];let cur=0,tour=null,tmr=0,ab,tb,sb;
+function fly(p,t,dur,done){if(rm||dur===0){P.position.set(p[0],p[1],p[2]);cP.target.set(t[0],t[1],t[2]);tw=null;cP.update();dirty=true;done&&done();return}
+tw={s:performance.now(),d:dur||1600,p0:P.position.clone(),t0:cP.target.clone(),p1:new V3(...p),t1:new V3(...t),done}}
+function useO(on){if(on){cam=O;ctl=cO;cP.enabled=false;cO.enabled=true;O.zoom=1;O.position.set(0,250,12);cO.target.set(0,0,12);O.updateProjectionMatrix();cO.update()}else{cam=P;ctl=cP;cO.enabled=false;cP.enabled=true}$('#legend').hidden=!on;dirty=true}
+function goto(i,instant){cur=i;vb.forEach((b,j)=>b.setAttribute('aria-current',j===i));$('#cur').textContent='View '+(i+1)+'/12 · '+V[i][1];$('#info').hidden=true;
+if(i===11){if(cam===O)return;fly([0,170,12.5],[0,0,12],instant?0:1200,()=>useO(true));return}
+if(cam===O){useO(false);P.position.set(0,170,12.5);cP.target.set(0,0,12);cP.update()}
+fly(V[i][2],V[i][3],instant?0:1600)}
+V.forEach((v,i)=>{const b=document.createElement('button');b.className='btn';b.textContent=(i+1)+' '+v[0];b.onclick=()=>{stopTour();goto(i)};$('#views').appendChild(b);vb.push(b)});
+/* tour */
+function stopTour(){tour=null;clearTimeout(tmr);if(tb){tb.textContent='▶ Guided tour';tb.setAttribute('aria-pressed',false);sb.disabled=true}}
+function tourStep(){clearTimeout(tmr);if(tour===null)return;if(tour>=TOUR.length){stopTour();return}goto(TOUR[tour++]);tmr=setTimeout(tourStep,rm?4500:6200)}
+/* controls / toolbar */
+const tools=$('#tools');
+function btn(t,fn,pr){const b=document.createElement('button');b.className='btn s';b.textContent=t;b.onclick=()=>fn(b);if(pr!==undefined)b.setAttribute('aria-pressed',pr);tools.appendChild(b);return b}
+function tg(on,off,init,fn){let s=init;const b=btn(s?on:off,()=>{s=!s;b.textContent=s?on:off;b.setAttribute('aria-pressed',s);fn(s)},s);fn(s);return b}
+const offs=(f,a)=>P.position.clone().sub(cP.target).applyAxisAngle(Y,a).multiplyScalar(f).add(cP.target);
+btn('⟲ Rotate left',()=>{if(cam===P)fly(offs(1,.45).toArray(),cP.target.toArray(),400)});btn('⟳ Rotate right',()=>{if(cam===P)fly(offs(1,-.45).toArray(),cP.target.toArray(),400)});
+const zm=f=>{if(cam===O){O.zoom=Math.min(8,Math.max(.6,O.zoom/f));O.updateProjectionMatrix();dirty=true}else fly(offs(f,0).toArray(),cP.target.toArray(),300)};
+btn('＋ Zoom in',()=>zm(.75));btn('－ Zoom out',()=>zm(1.33));btn('Reset view',()=>{stopTour();goto(0)});
+tg('Labels: on','Labels: off',true,v=>{gLb.visible=v;dirty=true});tg('Chairs: shown','Chairs: hidden',true,v=>{gCh.visible=v;dirty=true});
+tg('Walls: full','Walls: cut away',false,setW);tg('Flow: on','Flow: off',false,v=>{gFl.visible=v;dirty=true});
+ab=tg('Auto-rotate: on','Auto-rotate: paused',false,v=>{cP.autoRotate=v;dirty=true});
+tb=btn('▶ Guided tour',()=>{if(tour!==null){stopTour();return}tour=0;tb.textContent='■ Stop tour';tb.setAttribute('aria-pressed',true);sb.disabled=false;tourStep()},false);
+sb=btn('Skip ⏭',()=>tourStep());sb.disabled=true;
+let hq=true;const applyQ=()=>{R.setPixelRatio(hq?Math.min(devicePixelRatio,mob?1.5:2):1);L.castShadow=hq;rs()};
+tg('Quality: high','Quality: low',!mob,v=>{hq=v;applyQ()});
+const fsb=btn('⛶ Fullscreen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{}));if(!document.documentElement.requestFullscreen)fsb.hidden=true;
+function stopAuto(){tw=null;stopTour();if(cP.autoRotate)ab.click()}
+cP.addEventListener('start',stopAuto);cO.addEventListener('start',stopAuto);cP.addEventListener('change',()=>dirty=true);cO.addEventListener('change',()=>dirty=true);
+/* panel + info + picking */
+const pn=$('#panel');if(innerWidth<700)pn.classList.add('closed');
+$('#pt').onclick=()=>{const c=pn.classList.toggle('closed');$('#pt').setAttribute('aria-expanded',!c)};
+$('#info button').onclick=()=>$('#info').hidden=true;
+const rc=new THREE.Raycaster();let dn=null;
+cv.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY,performance.now()]);
+cv.addEventListener('pointerup',e=>{if(!dn)return;const m=Math.hypot(e.clientX-dn[0],e.clientY-dn[1]),dt=performance.now()-dn[2];dn=null;if(m>6||dt>500||!gLb.visible)return;
+rc.setFromCamera({x:e.clientX/innerWidth*2-1,y:-e.clientY/innerHeight*2+1},cam);const h=rc.intersectObjects(gLb.children).find(h=>h.object.userData.t);
+if(h){const u=h.object.userData;$('#info h3').textContent=u.t;$('#info p').textContent=u.d;$('#info').hidden=false;if(cam===P){vb.forEach(b=>b.removeAttribute('aria-current'));$('#cur').textContent='Focus · '+u.t;fly(u.p,u.g,1300)}}});
+/* resize + loop */
+function rs(){const w=innerWidth,h=innerHeight,a=w/h,hh=Math.max(50,58/a);R.setSize(w,h,false);P.aspect=a;P.updateProjectionMatrix();Object.assign(O,{left:-hh*a,right:hh*a,top:hh,bottom:-hh});O.updateProjectionMatrix();dirty=true}
+addEventListener('resize',rs);addEventListener('orientationchange',rs);
+function loop(now){requestAnimationFrame(loop);if(tw){const k=Math.min(1,(now-tw.s)/tw.d),e=k*k*(3-2*k);P.position.lerpVectors(tw.p0,tw.p1,e);cP.target.lerpVectors(tw.t0,tw.t1,e);dirty=true;if(k>=1){const f=tw.done;tw=null;f&&f()}}
+if(ctl.update()||dirty){R.render(S,cam);dirty=false}}
+setW(false);goto(0,true);applyQ();requestAnimationFrame(loop);
+window.GCON={counts:CT,goto,scene:S};
+}catch(e){console.error(e);$('#fbm').textContent='3D view unavailable';$('#fb').hidden=false}
+})();
+</script></body></html>
